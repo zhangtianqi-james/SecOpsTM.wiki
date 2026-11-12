@@ -41,6 +41,8 @@ Three independent threat engines feed into a **unified, deduplicated** output:
 - **Per-component AI threat cache** (`AIThreatCache`): Results are cached in `.secopstm_ai_cache.json` next to the model file, keyed by SHA-256 of the component's full detail dict. On re-analysis: only components whose attributes changed call the LLM. A 15-component model goes from ~90 s to ~6 s when unchanged. Cache is committable and shareable across team members and CI runs. Version field ensures stale v0 caches are discarded cleanly.
 - **DSL AI context keys**: `project_description`, `compliance_requirements`, `integrations`, and other context keys are now declared directly in the DSL `## Context` section instead of a global `config/context.yaml`. Per-model `context/*.yaml` files are also supported for larger projects.
 
+Each LLM pass (DSL generation, STRIDE, RAG, SOC, CISO, Red/Blue, attack path narrator) is described in [ai_roles.md](ai_roles.md).
+
 ## Goal-Driven Attack Flows (GDAF)
 
 GDAF is a top-down attack scenario generator that works from attacker objectives and actor profiles through the system graph, assigning MITRE ATT&CK techniques to each hop. It complements the bottom-up `AttackChainAnalyzer` (which starts from threats) by answering: **"What path would a specific adversary take to reach this target?"**
@@ -76,8 +78,10 @@ See [docs/gdaf.md](gdaf.md) for the complete reference including the context YAM
 - **Attack Flow** `.afb` files for key STRIDE objectives and GDAF scenarios.
 - **Remediation Checklist**: CSV export of all actionable mitigations, one row per threat-technique pair.
 - **Visual Diagrams**: DOT, SVG, and interactive HTML with threat highlights.
+  - **Self-contained HTML**: svg-pan-zoom is inlined in every diagram HTML, so a diagram file shared on its own still zooms and pans offline (no CDN, no `static/` folder).
   - **Trust Boundary Colors**: Trusted zones rendered green solid (`#2e7d32`), untrusted zones red dashed (`#c62828`) — baked into the DOT template and exported SVG.
   - **Severity Heat Map Overlay**: Interactive toggle in diagram HTML. Applies per-component severity colour (CRITICAL → red, HIGH → orange, MEDIUM → yellow, LOW → teal) over the original diagram; hover tooltip shows severity + "View threats →" deep-link to the HTML report.
+  - **Threat Layer**: On by default in diagram HTML, toggled from the legend's "Threats" section. Each component, dataflow or boundary with threats gets a badge with its threat count, coloured by its worst severity. Clicking the badge (or the element) opens a side panel listing that element's threats, worst first (severity, score, STRIDE category, report ID), with a link to the full report. The Critical / High / Medium / Low rows of the legend filter the badges and the panel. The S T R I D E chips below them filter by STRIDE category: a click shows only that category (click again for all), Shift-click combines several.
   - **Sub-model Drill-down**: Server nodes with a `submodel=` reference become hyperlinks in the parent diagram. Clicking navigates to the child diagram, which shows the server's internal architecture plus a ghost cluster of external connections from the parent model.
 
 ## GitHub Action

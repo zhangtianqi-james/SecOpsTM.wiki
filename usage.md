@@ -34,7 +34,7 @@ docker run -p 5000:5000 -v $(pwd)/output:/app/output \
   ellipse2v/secopstm:latest
 
 # With LLM inference — default provider is NVIDIA NIM (free tier available)
-# See https://build.nvidia.com/meta/llama-3_3-70b-instruct for a free API key
+# See https://build.nvidia.com/models for a free API key
 docker run -p 5000:5000 \
   -e NVIDIA_NIM_API_KEY=your_key \
   -v $(pwd)/output:/app/output \
@@ -74,7 +74,7 @@ The named volume `secopstm-rag` persists across container restarts and image reb
 
 | Provider | Environment variable | Free tier |
 |---|---|---|
-| NVIDIA NIM *(default)* | `NVIDIA_NIM_API_KEY` | ✅ [build.nvidia.com](https://build.nvidia.com/meta/llama-3_3-70b-instruct) |
+| NVIDIA NIM *(default)* | `NVIDIA_NIM_API_KEY` | ✅ [build.nvidia.com](https://build.nvidia.com/models) |
 | Google Gemini | `GEMINI_API_KEY` | ✅ |
 | OpenAI | `OPENAI_API_KEY` | ❌ |
 | Mistral | `MISTRAL_API_KEY` | ✅ |
@@ -139,8 +139,16 @@ fully offline afterwards. Re-run with `--force` to update.
 ```bash
 git clone https://github.com/ellipse2v/SecOpsTM.git
 cd SecOpsTM
-pip install -e .                  # external_data/ is already in the repo
-pip install -r requirements.txt   # full AI/ML deps for tooling scripts
+pip install -e .                  # includes AI enrichment and RAG
+pip install -e ".[ai]"            # only to rebuild the vector store with tooling/build_vector_store.py
+```
+
+The repo holds `external_data/`, except the CVE→CAPEC files (`cve2capec/*.jsonl`, 94 MB), which
+are kept out of git on purpose. SecOpsTM runs without them, but CVE scoring stays incomplete. To
+install them:
+
+```bash
+secopstm download-data --force    # replaces external_data/ with the release archive
 ```
 
 To get the **latest CVE entries** (beyond the 1999–2025 snapshot in the repo):
@@ -160,6 +168,14 @@ Use the `secopstm` command for automated threat analysis:
 ```bash
 # Full analysis — HTML + JSON + SVG in output/
 secopstm --model-file threatModel_Template/threat_model.md
+
+# AI trade-off for this run. quality (default) relaxes nothing; perf turns reasoning off and
+# loosens the confidence filter: faster, but weaker threats get through
+secopstm --model-file model.md --ai-profile perf
+
+# Exit with code 3 if the AI step failed (provider down, failed calls, components without threats).
+# Without this flag AI failures are reported at the end of the run and in the report, exit code 0
+secopstm --model-file model.md --fail-on-ai-error
 
 # JSON only, printed to stdout — ideal for CI pipelines and SIEM ingestion
 secopstm --model-file model.md --stdout
@@ -345,6 +361,20 @@ For a more interactive experience, the framework provides a web-based UI that ru
 2.  **Choose a Mode from the Menu:**
     -   **Simple Mode**: An interface for editing and visualizing system models described in Markdown. It features a tabbed editor, a live interactive diagram, and full reporting. When a project is loaded, all model files open automatically in separate tabs.
     -   **Graphical Editor**: An interactive canvas to build, modify, and analyze system models from scratch directly in the browser. It includes a toolbar for adding elements, a properties panel for editing, and the ability to generate all artifacts without touching Markdown directly.
+
+### Server configuration
+
+The server is a single-user tool with no authentication by default. Keep it bound to
+`127.0.0.1` (the default, and `-p 127.0.0.1:5000:5000` with Docker) unless the network is
+fully trusted.
+
+When running `secopstm --server`, you can configure the following optional environment variables:
+
+| Environment variable | Notes |
+|---|---|
+| `SECOPSTM_REQUIRE_AUTH` | Optional. When set to `true`, requires bearer token authentication (via `SECOPSTM_API_TOKEN`) for all routes. Off by default — single-user deployments remain frictionless. |
+| `SECOPSTM_API_TOKEN` | Required if `SECOPSTM_REQUIRE_AUTH=true`. Bearer token for authentication (env var or `?token=` query param). Example: `SECOPSTM_REQUIRE_AUTH=true SECOPSTM_API_TOKEN=my_secret secopstm --server` |
+| `SECOPSTM_WORKSPACES_DIR` | Optional. Directory containing one subdirectory per project. When set, a workspace picker appears in the `/simple` editor. See [Multi-User Workspaces](#3c-multi-user-workspaces-optional). |
 
 ### Working with Projects and Sub-models (Simple Mode)
 
